@@ -1,0 +1,404 @@
+<!doctype html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>יומן מסחר — דמו</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F7FC; --bg-gradient:linear-gradient(180deg,#F7F9FD 0%,#EAF0FA 100%);
+  --surface:#FFFFFF; --surface-alt:#F0F4FA; --border:#DFE6F1; --border-strong:#C7D2E4;
+  --text:#0F1B3D; --text-muted:#5B6B8C; --text-faint:#8A97B3;
+  --accent:#0891B2; --accent-soft:#E0F5FA; --accent-line:#06B6D4;
+  --gain:#16A34A; --gain-soft:#DCFCE7; --loss:#E5484D; --loss-soft:#FDE8E8;
+  --drawdown:#C026D3; --drawdown-soft:rgba(192,38,211,.12);
+  --warn:#D97706; --warn-soft:#FFF4E0; --badge:#F59E0B; --badge-soft:#FEF3C7;
+  --top-bar:linear-gradient(90deg,#7C5CFF 0%,#A78BFA 100%);
+  --shadow:0 1px 2px rgba(15,27,61,.05),0 4px 12px rgba(15,27,61,.04);
+  --mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg-gradient);background-color:var(--bg);color:var(--text);
+  font:14px/1.5 Heebo,Rubik,system-ui,sans-serif;min-height:100vh}
+.mono,.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.num{direction:ltr;unicode-bidi:isolate}
+.gain{color:var(--gain)} .loss{color:var(--loss)}
+.topstrip{height:4px;background:var(--top-bar)}
+.wrap{padding:16px 24px 40px;max-width:1600px;margin:0 auto}
+
+/* header */
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.brand{display:flex;align-items:center;gap:16px}
+.brand h1{font-size:17px;margin:0;font-weight:700}
+.tabs{display:flex;gap:4px}
+.tab{border:0;background:none;font:inherit;font-weight:500;color:var(--text-muted);padding:6px 14px;border-radius:999px;cursor:pointer;transition:all .15s ease}
+.tab:hover{color:var(--text);background:var(--surface-alt)}
+.tab.active{background:var(--accent);color:#fff}
+.ticker{display:flex;gap:14px;align-items:center;font-size:12px;flex-wrap:wrap}
+.ticker .item{display:flex;gap:6px;align-items:baseline}
+.ticker .sym{font-family:var(--mono);font-weight:700}
+.ticker .acct{padding-inline-start:14px;border-inline-start:1px solid var(--border)}
+.ticker .acct b{font-family:var(--mono);font-size:14px}
+
+/* cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:16px}
+.card h2{font-size:15px;font-weight:700;margin:0 0 12px;display:flex;justify-content:space-between;align-items:baseline}
+.card h2 small{font-size:12px;font-weight:500;color:var(--text-faint)}
+.grid{display:grid;gap:14px;margin-bottom:14px}
+.kpis{grid-template-columns:repeat(5,1fr)}
+.charts{grid-template-columns:1fr 1fr}
+.breakdowns{grid-template-columns:repeat(4,1fr)}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.charts{grid-template-columns:1fr}.breakdowns{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.kpis,.breakdowns{grid-template-columns:1fr 1fr}.wrap{padding:12px}}
+
+.kpi .label{font-size:12px;font-weight:500;color:var(--text-muted)}
+.kpi .value{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:24px;font-weight:700;direction:ltr;unicode-bidi:isolate;display:block;text-align:right;margin:4px 0 2px}
+.kpi .sub{font-size:12px;color:var(--text-faint)}
+
+/* charts */
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .axis{font:10px var(--mono);fill:var(--text-faint)}
+.chart .gridline{stroke:var(--border);stroke-dasharray:3 3}
+.tooltip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--border);border-radius:8px;
+  box-shadow:0 6px 20px rgba(15,27,61,.12);padding:8px 10px;font-size:12px;opacity:0;transition:opacity .15s ease;white-space:nowrap;z-index:2}
+.tooltip .t{color:var(--text-muted);font-family:var(--mono)}
+.tooltip .v{font-family:var(--mono);font-weight:700}
+
+/* breakdowns */
+.brow{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
+.brow:last-child{border-bottom:0}
+.brow .r{display:flex;gap:10px;align-items:baseline}
+.brow .cnt{font-family:var(--mono);color:var(--text-faint);font-size:11px}
+.brow .rv{font-family:var(--mono);font-weight:700;direction:ltr;unicode-bidi:isolate}
+
+/* filter bar + table */
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:12px;font-weight:500;color:var(--text-muted)}
+input,select,textarea{font:inherit;color:var(--text);background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:7px 10px;transition:box-shadow .15s ease,border-color .15s ease}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft),0 0 0 2px var(--accent) inset}
+input[type=date],input[type=number]{font-family:var(--mono)}
+.btn{font:inherit;font-weight:500;border-radius:8px;padding:8px 16px;cursor:pointer;transition:all .15s ease;border:1px solid var(--accent)}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#0E7490}
+.btn-outline{background:#fff;color:var(--accent);border-radius:999px;padding:4px 12px;font-size:12px}
+.btn-outline:hover{background:var(--accent-soft)}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:var(--surface-alt);color:var(--text-muted);font-weight:500;font-size:12px;text-align:right;padding:9px 12px;border-bottom:1px solid var(--border)}
+thead th:first-child{border-start-start-radius:8px} thead th:last-child{border-start-end-radius:8px}
+tbody td{padding:0 12px;height:40px;border-bottom:1px solid var(--border)}
+tbody tr{cursor:pointer;transition:background .15s ease}
+tbody tr:hover{background:var(--surface-alt)}
+td.sym{font-family:var(--mono);font-weight:700}
+td.date{font-family:var(--mono);color:var(--text-muted)}
+.badge{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:700;background:var(--badge-soft);color:#B45309;border:1px solid var(--badge);border-radius:6px;padding:1px 7px}
+.pill{display:inline-block;font-size:12px;background:var(--accent-soft);color:#0E7490;border-radius:999px;padding:1px 9px}
+.empty{text-align:center;color:var(--text-muted);padding:40px 0}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(15,27,61,.18);opacity:0;pointer-events:none;transition:opacity .15s ease;z-index:9}
+.scrim.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;bottom:0;right:0;width:420px;max-width:100vw;background:var(--surface);border-inline-end:0;border-inline-start:1px solid var(--border);
+  box-shadow:-8px 0 30px rgba(15,27,61,.10);transform:translateX(100%);transition:transform .15s ease;z-index:10;overflow-y:auto;padding:18px}
+.drawer.open{transform:none}
+.dhead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.dhead .sym{font-family:var(--mono);font-weight:700;font-size:20px}
+.dhead .x{margin-inline-start:auto;border:0;background:none;font-size:18px;color:var(--text-muted);cursor:pointer;width:32px;height:32px;border-radius:8px}
+.dhead .x:hover{background:var(--surface-alt)}
+.alert{border:1px solid var(--warn);background:var(--warn-soft);border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:14px;color:#92400E}
+.tvframe{position:relative;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px;background:#FBFCFE}
+.tvframe .tvpill{position:absolute;top:8px;left:8px;background:var(--accent-line);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px}
+.dsec h3{font-size:15px;margin:16px 0 10px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.kv .k{font-size:12px;color:var(--text-muted)}
+.kv .v{font-family:var(--mono);font-weight:500;font-size:15px;direction:ltr;unicode-bidi:isolate;text-align:right;display:block}
+
+/* journal form */
+.form{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:900px}
+.form .full{grid-column:1/-1}
+@media (max-width:700px){.form{grid-template-columns:1fr}}
+.view{display:none}.view.active{display:block}
+.note{font-size:12px;color:var(--text-faint);margin-top:18px;text-align:center}
+</style>
+</head>
+<body>
+<div class="topstrip"></div>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>יומן מסחר</h1>
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-view="dash">דשבורד</button>
+        <button class="tab" data-view="trades">עסקאות</button>
+        <button class="tab" data-view="journal">רישום עסקה</button>
+      </nav>
+    </div>
+    <div class="ticker" id="ticker"></div>
+  </header>
+
+  <!-- DASHBOARD -->
+  <section class="view active" id="view-dash">
+    <div class="grid kpis" id="kpis"></div>
+    <div class="grid charts">
+      <div class="card"><h2>R לכל עסקה <small id="rcount"></small></h2><div class="chart" id="rchart"></div></div>
+      <div class="card"><h2>עקומת הון ו־Drawdown <small>30 עסקאות אחרונות</small></h2><div class="chart" id="eqchart"><div class="tooltip" id="eqtip"></div></div></div>
+    </div>
+    <div class="grid breakdowns" id="breakdowns"></div>
+  </section>
+
+  <!-- TRADES -->
+  <section class="view" id="view-trades">
+    <div class="card">
+      <div class="filters">
+        <div class="field"><label>סטאפ</label><select id="fSetup"><option value="">הכל</option></select></div>
+        <div class="field"><label>תוצאה</label><select id="fRes"><option value="">הכל</option><option value="w">רווח</option><option value="l">הפסד</option></select></div>
+        <div class="field"><label>מתאריך</label><input type="date" id="fFrom"></div>
+        <div class="field"><label>עד תאריך</label><input type="date" id="fTo"></div>
+        <div class="field" style="flex:1;min-width:160px"><label>חיפוש</label><input id="fQ" placeholder="טיקר…"></div>
+      </div>
+      <table>
+        <thead><tr><th>טיקר</th><th>תאריך כניסה</th><th>תאריך יציאה</th><th>סטאפ</th><th>R</th><th>דירוג</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden>אין עסקאות בטווח שנבחר</div>
+    </div>
+  </section>
+
+  <!-- JOURNAL FORM -->
+  <section class="view" id="view-journal">
+    <div class="card" style="max-width:940px">
+      <h2>רישום עסקה חדשה</h2>
+      <form class="form" id="jform">
+        <div class="field"><label>טיקר</label><input name="sym" required placeholder="NVDA" style="text-transform:uppercase;font-family:var(--mono)"></div>
+        <div class="field"><label>סטאפ</label><select name="setup" id="jSetup"></select></div>
+        <div class="field"><label>דירוג</label><select name="rating"><option>A+</option><option>A</option><option selected>B</option><option>C</option></select></div>
+        <div class="field"><label>תאריך כניסה</label><input type="date" name="in" required></div>
+        <div class="field"><label>מחיר כניסה</label><input type="number" step="0.01" name="entry" required></div>
+        <div class="field"><label>סטופ</label><input type="number" step="0.01" name="stop" required></div>
+        <div class="field"><label>תאריך יציאה</label><input type="date" name="out" required></div>
+        <div class="field"><label>מחיר יציאה</label><input type="number" step="0.01" name="exit" required></div>
+        <div class="field"><label>כמות</label><input type="number" name="qty" value="50"></div>
+        <div class="field full"><label>הערות</label><textarea name="notes" rows="3" placeholder="מה עבד, מה לא…"></textarea></div>
+        <div class="full"><button class="btn btn-primary" type="submit">שמור עסקה</button></div>
+      </form>
+    </div>
+  </section>
+
+  <p class="note">אתר דמו — כל הנתונים נוצרו באקראי ואינם עסקאות אמיתיות.</p>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true"></aside>
+
+<script>
+// ---------- random demo data ----------
+let seed = Date.now() % 100000;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const pick = a => a[Math.floor(rnd() * a.length)];
+const SYMS = ['NVDA','PLTR','JPN','TSLA','AMD','META','CRWD','SHOP','ANET','SMCI','HOOD','COIN','NFLX','AVGO','UBER','MSTR'];
+const SETUPS = ['פריצה מבסיס','פולבק ל־EMA21','גאפ אפ','VCP','היפוך מתמיכה'];
+const DAYS = ['ראשון','שני','שלישי','רביעי','חמישי'];
+const MISTAKES = ['כניסה מוקדמת','הזזת סטופ','גודל פוזיציה','יציאה מוקדמת','FOMO'];
+const RATINGS = ['A+','A','B','C'];
+const minus = n => (n < 0 ? '−' : '+') + Math.abs(n);
+const fmtR = r => (r >= 0 ? '+' : '−') + Math.abs(r).toFixed(2) + 'R';
+const fmt$ = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtPct = p => (p >= 0 ? '+' : '−') + Math.abs(p).toFixed(2) + '%';
+const sc = v => v >= 0 ? 'gain' : 'loss';
+const iso = d => d.toISOString().slice(0,10);
+const dmy = s => s.split('-').reverse().join('/');
+
+const START = 4000;
+let trades = [];
+(function gen(){
+  let d = new Date(); d.setDate(d.getDate() - 120);
+  for (let i = 0; i < 30; i++) {
+    d = new Date(d); d.setDate(d.getDate() + 1 + Math.floor(rnd() * 5));
+    if (d.getDay() > 4) d.setDate(d.getDate() + (7 - d.getDay()));
+    const out = new Date(d); out.setDate(out.getDate() + 1 + Math.floor(rnd() * 9));
+    const win = rnd() < 0.45;
+    const r = win ? +(0.4 + rnd() * 3.6).toFixed(2) : -(0.3 + rnd() * 1.1).toFixed(2);
+    const entry = +(20 + rnd() * 380).toFixed(2);
+    const risk = +(entry * (0.02 + rnd() * 0.05)).toFixed(2);
+    const qty = Math.max(1, Math.round(40 / risk));
+    trades.push({ id:i, sym:pick(SYMS), in:iso(d), out:iso(out), setup:pick(SETUPS), r, rating:pick(RATINGS),
+      day:DAYS[Math.min(d.getDay(),4)], mistake: !win && rnd() < .7 ? pick(MISTAKES) : null,
+      entry, stop:+(entry-risk).toFixed(2), exit:+(entry + r*risk).toFixed(2), qty });
+  }
+  // shift everything so the last exit is yesterday (no future dates)
+  const last = new Date(trades[trades.length-1].out), y = new Date(); y.setDate(y.getDate()-1);
+  const shift = Math.round((y - last) / 864e5);
+  const mv = s => { const d = new Date(s); d.setDate(d.getDate()+shift); return iso(d); };
+  trades.forEach(t => { t.in = mv(t.in); t.out = mv(t.out); t.day = DAYS[Math.min(new Date(t.in).getDay(),4)]; });
+})();
+
+// ---------- header ticker ----------
+function renderTicker(){
+  const items = [['QQQ',(rnd()-.5)*4],['SPY',(rnd()-.5)*3],['IWM',(rnd()-.5)*5],['VIX',(rnd()-.5)*12]];
+  const eq = START + trades.reduce((s,t)=>s+(t.exit-t.entry)*t.qty,0);
+  const day = (rnd()-.4)*2.2;
+  document.getElementById('ticker').innerHTML =
+    items.map(([s,p])=>`<span class="item"><span class="sym">${s}</span><span class="num ${sc(p)}">${fmtPct(p)}</span></span>`).join('') +
+    `<span class="item acct"><span style="color:var(--text-muted)">שווי חשבון</span><b class="num">${fmt$(eq)}</b><span class="num ${sc(day)}">${fmtPct(day)}</span></span>`;
+}
+
+// ---------- KPIs ----------
+function renderKpis(){
+  const n = trades.length, wins = trades.filter(t=>t.r>0), losses = trades.filter(t=>t.r<=0);
+  const tot = trades.reduce((s,t)=>s+t.r,0);
+  const pnl = trades.reduce((s,t)=>s+(t.exit-t.entry)*t.qty,0);
+  const avgW = wins.reduce((s,t)=>s+t.r,0)/(wins.length||1), avgL = losses.reduce((s,t)=>s+t.r,0)/(losses.length||1);
+  const pf = Math.abs(wins.reduce((s,t)=>s+t.r,0) / (losses.reduce((s,t)=>s+t.r,0)||-1));
+  const k = [
+    ['רווח / הפסד כולל', fmt$(pnl), sc(pnl), `<span class="num">${fmtPct(pnl/START*100)}</span> מתחילת התקופה`],
+    ['סך R', fmtR(tot), sc(tot), `R ממוצע <span class="num">${fmtR(tot/n)}</span> · ${n} עסקאות`],
+    ['אחוז הצלחה', (wins.length/n*100).toFixed(1)+'%', '', `${wins.length} רווח · ${losses.length} הפסד`],
+    ['ממוצע רווח / הפסד', `${fmtR(avgW)} / ${fmtR(avgL)}`, '', 'ביחידות R'],
+    ['Profit Factor', pf.toFixed(2), pf >= 1 ? 'gain':'loss', 'רווחים ÷ הפסדים'],
+  ];
+  document.getElementById('kpis').innerHTML = k.map(([l,v,c,s])=>
+    `<div class="card kpi"><div class="label">${l}</div><span class="value ${c}">${v}</span><div class="sub">${s}</div></div>`).join('');
+}
+
+// ---------- R bar chart ----------
+function renderRChart(){
+  const data = trades.slice(-18), W = 640, H = 260, P = {t:12,r:10,b:34,l:40};
+  const max = Math.ceil(Math.max(...data.map(t=>t.r),1)), min = Math.floor(Math.min(...data.map(t=>t.r),-1));
+  const y = v => P.t + (max - v) / (max - min) * (H - P.t - P.b);
+  const bw = (W - P.l - P.r) / data.length;
+  let s = `<svg viewBox="0 0 ${W} ${H}" direction="ltr">`;
+  for (let v = min; v <= max; v++) s += `<line class="gridline" x1="${P.l}" x2="${W-P.r}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${P.l-6}" y="${y(v)+3}" text-anchor="end">${v}R</text>`;
+  s += `<line x1="${P.l}" x2="${W-P.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--border-strong)"/>`;
+  data.forEach((t,i)=>{
+    const x = P.l + i*bw + bw*.18, w = bw*.64, y0 = y(0), y1 = y(t.r), h = Math.abs(y1-y0), top = Math.min(y0,y1), rr = Math.min(3,h/2);
+    const path = t.r >= 0
+      ? `M${x},${y0} V${top+rr} q0,-${rr} ${rr},-${rr} H${x+w-rr} q${rr},0 ${rr},${rr} V${y0} Z`
+      : `M${x},${y0} V${top+h-rr} q0,${rr} ${rr},${rr} H${x+w-rr} q${rr},0 ${rr},-${rr} V${y0} Z`;
+    s += `<path d="${path}" fill="var(--${t.r>=0?'gain':'loss'})"><title>${t.sym} ${fmtR(t.r)}</title></path>`;
+    s += `<text class="axis" x="${x+w/2}" y="${H-P.b+14}" text-anchor="middle" font-size="9">${t.sym}</text>`;
+  });
+  document.getElementById('rchart').innerHTML = s + '</svg>';
+  document.getElementById('rcount').textContent = `${data.length} אחרונות`;
+}
+
+// ---------- equity + drawdown ----------
+function renderEquity(){
+  const W = 640, H = 260, P = {t:12,r:10,b:22,l:52}, split = 175;
+  let eq = START, peak = START;
+  const pts = [{d:trades[0].in, eq:START, dd:0}].concat(trades.map(t=>{
+    eq += (t.exit-t.entry)*t.qty; peak = Math.max(peak,eq);
+    return {d:t.out, eq, dd:(eq-peak)/peak*100};
+  }));
+  const eMin = Math.min(...pts.map(p=>p.eq))*.98, eMax = Math.max(...pts.map(p=>p.eq))*1.01;
+  const ddMin = Math.min(...pts.map(p=>p.dd), -1);
+  const x = i => P.l + i/(pts.length-1)*(W-P.l-P.r);
+  const ye = v => P.t + (eMax-v)/(eMax-eMin)*(split-P.t-10);
+  const yd = v => split + 10 + (v/ddMin)*(H-P.b-split-10);
+  let s = `<svg viewBox="0 0 ${W} ${H}" direction="ltr"><defs>
+    <linearGradient id="eqg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent-line)" stop-opacity=".18"/><stop offset="1" stop-color="var(--accent-line)" stop-opacity="0"/></linearGradient></defs>`;
+  for (let k=0;k<=3;k++){ const v = eMin + (eMax-eMin)*k/3; s += `<line class="gridline" x1="${P.l}" x2="${W-P.r}" y1="${ye(v)}" y2="${ye(v)}"/><text class="axis" x="${P.l-6}" y="${ye(v)+3}" text-anchor="end">$${(v/1000).toFixed(1)}k</text>`; }
+  s += `<text class="axis" x="${P.l-6}" y="${yd(ddMin)+3}" text-anchor="end">${ddMin.toFixed(1)}%</text><line class="gridline" x1="${P.l}" x2="${W-P.r}" y1="${yd(0)}" y2="${yd(0)}"/>`;
+  const line = pts.map((p,i)=>`${i?'L':'M'}${x(i)},${ye(p.eq)}`).join('');
+  s += `<path d="${line} L${x(pts.length-1)},${split} L${x(0)},${split} Z" fill="url(#eqg)"/><path d="${line}" fill="none" stroke="var(--accent-line)" stroke-width="2" stroke-linejoin="round"/>`;
+  const dl = pts.map((p,i)=>`${i?'L':'M'}${x(i)},${yd(p.dd)}`).join('');
+  s += `<path d="${dl} L${x(pts.length-1)},${yd(0)} L${x(0)},${yd(0)} Z" fill="var(--drawdown-soft)"/><path d="${dl}" fill="none" stroke="var(--drawdown)" stroke-width="1.5"/>`;
+  [0, Math.floor(pts.length/2), pts.length-1].forEach(i=> s += `<text class="axis" x="${x(i)}" y="${H-6}" text-anchor="${i?(i===pts.length-1?'end':'middle'):'start'}">${dmy(pts[i].d)}</text>`);
+  s += `<line id="xh" y1="${P.t}" y2="${H-P.b}" stroke="var(--border-strong)" stroke-dasharray="3 3" opacity="0"/><circle id="xd" r="4" fill="#fff" stroke="var(--accent-line)" stroke-width="2" opacity="0"/>
+        <rect x="${P.l}" y="0" width="${W-P.l-P.r}" height="${H}" fill="transparent" id="hit"/></svg>`;
+  const box = document.getElementById('eqchart'); box.insertAdjacentHTML('afterbegin', s);
+  const svg = box.querySelector('svg'), tip = document.getElementById('eqtip'), xh = svg.querySelector('#xh'), xd = svg.querySelector('#xd');
+  svg.querySelector('#hit').addEventListener('mousemove', e=>{
+    const r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) / r.width * W;
+    const i = Math.max(0, Math.min(pts.length-1, Math.round((sx-P.l)/(W-P.l-P.r)*(pts.length-1)))), p = pts[i];
+    xh.setAttribute('x1',x(i)); xh.setAttribute('x2',x(i)); xh.setAttribute('opacity',1);
+    xd.setAttribute('cx',x(i)); xd.setAttribute('cy',ye(p.eq)); xd.setAttribute('opacity',1);
+    const chg = (p.eq-START)/START*100;
+    tip.innerHTML = `<div class="t">${dmy(p.d)}</div><div class="v num">${fmt$(p.eq)}</div><div class="num ${sc(chg)}">${fmtPct(chg)}</div><div class="num" style="color:var(--drawdown)">DD ${p.dd.toFixed(2)}%</div>`;
+    const px = x(i)/W*r.width; tip.style.left = (px > r.width*.6 ? px-130 : px+12) + 'px'; tip.style.top = (ye(p.eq)/H*r.height - 10) + 'px'; tip.style.opacity = 1;
+  });
+  svg.querySelector('#hit').addEventListener('mouseleave', ()=>{ tip.style.opacity=0; xh.setAttribute('opacity',0); xd.setAttribute('opacity',0); });
+}
+
+// ---------- breakdowns ----------
+function group(key, list){
+  const m = {}; (list||trades).forEach(t=>{ const k=t[key]; if(!k) return; (m[k] ||= {r:0,n:0}); m[k].r+=t.r; m[k].n++; });
+  return Object.entries(m).sort((a,b)=>b[1].r-a[1].r);
+}
+function renderBreakdowns(){
+  const bySym = group('sym').slice(0,5);
+  const cards = [['עסקאות לפי סטאפ',group('setup')],['לפי יום בשבוע',group('day')],['טעויות נפוצות',group('mistake').reverse()],['טיקרים מובילים',bySym]];
+  document.getElementById('breakdowns').innerHTML = cards.map(([h,rows])=>`<div class="card"><h2>${h}</h2>${
+    rows.length ? rows.map(([k,v])=>`<div class="brow"><span class="${h==='טיקרים מובילים'?'mono':''}" style="${h==='טיקרים מובילים'?'font-weight:700':''}">${k}</span><span class="r"><span class="rv ${sc(v.r)}">${fmtR(v.r)}</span><span class="cnt">×${v.n}</span></span></div>`).join('')
+    : '<div class="empty">אין נתונים</div>'}</div>`).join('');
+}
+
+// ---------- trades table ----------
+function renderTable(){
+  const f = { s:fSetup.value, res:fRes.value, from:fFrom.value, to:fTo.value, q:fQ.value.trim().toUpperCase() };
+  const rows = trades.filter(t => (!f.s||t.setup===f.s) && (!f.res||(f.res==='w'?t.r>0:t.r<=0)) && (!f.from||t.in>=f.from) && (!f.to||t.in<=f.to) && (!f.q||t.sym.includes(f.q))).slice().reverse();
+  tbody.innerHTML = rows.map(t=>`<tr data-id="${t.id}"><td class="sym">${t.sym}</td><td class="date num">${dmy(t.in)}</td><td class="date num">${dmy(t.out)}</td><td>${t.setup}</td><td class="num mono ${sc(t.r)}" style="font-weight:700">${fmtR(t.r)}</td><td><span class="badge">${t.rating}</span></td></tr>`).join('');
+  empty.hidden = rows.length > 0;
+}
+
+// ---------- drawer ----------
+function miniChart(t){
+  const W=380,H=170,n=40; let p=t.entry*(1-.06*rnd()), pts=[];
+  for(let i=0;i<n;i++){ const tgt = i<14 ? t.entry : t.exit; p += (tgt-p)*.18 + (rnd()-.5)*t.entry*.012; pts.push(p); }
+  const lo=Math.min(...pts,t.stop)*.995, hi=Math.max(...pts,t.exit,t.entry)*1.005, y=v=>8+(hi-v)/(hi-lo)*(H-16), x=i=>10+i/(n-1)*(W-20);
+  const hl = (v,c,l)=>`<line x1="10" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="4 3"/><text x="${W-12}" y="${y(v)-4}" text-anchor="end" class="axis" style="fill:${c}">${l} ${v.toFixed(2)}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" direction="ltr" style="display:block;width:100%">${hl(t.entry,'var(--accent)','Entry')}${hl(t.stop,'var(--loss)','Stop')}${hl(t.exit,'var(--gain)','Exit')}
+    <path d="${pts.map((v,i)=>`${i?'L':'M'}${x(i)},${y(v)}`).join('')}" fill="none" stroke="var(--text)" stroke-width="1.5"/>
+    <circle cx="${x(14)}" cy="${y(pts[14])}" r="4" fill="var(--accent)"/></svg>`;
+}
+function openDrawer(t){
+  const pnl = (t.exit-t.entry)*t.qty, pct = (t.exit-t.entry)/t.entry*100;
+  drawer.innerHTML = `<div class="dhead"><span class="sym">${t.sym}</span><span class="badge">${t.rating}</span><button class="btn btn-outline">ערוך עסקה</button><button class="x" aria-label="סגור">✕</button></div>
+    ${t.mistake ? `<div class="alert">⚠ טעות שסומנה: <b>${t.mistake}</b> — עבור על הכללים לפני העסקה הבאה.</div>` : `<div class="alert">תזכורת: סטאפ <b>${t.setup}</b> — ודא נפח מעל הממוצע בכניסה.</div>`}
+    <div class="tvframe"><span class="tvpill">TradingView</span>${miniChart(t)}</div>
+    <div class="dsec"><h3>כניסה</h3><div class="kv">
+      <div><div class="k">תאריך</div><span class="v">${dmy(t.in)}</span></div><div><div class="k">סטאפ</div><span class="pill">${t.setup}</span></div>
+      <div><div class="k">מחיר כניסה</div><span class="v">${fmt$(t.entry)}</span></div><div><div class="k">סטופ</div><span class="v">${fmt$(t.stop)}</span></div>
+      <div><div class="k">כמות</div><span class="v">${t.qty}</span></div><div><div class="k">סיכון</div><span class="v">${fmt$((t.entry-t.stop)*t.qty)}</span></div></div></div>
+    <div class="dsec"><h3>יציאה ותוצאה</h3><div class="kv">
+      <div><div class="k">תאריך</div><span class="v">${dmy(t.out)}</span></div><div><div class="k">מחיר יציאה</div><span class="v">${fmt$(t.exit)}</span></div>
+      <div><div class="k">רווח / הפסד</div><span class="v ${sc(pnl)}">${fmt$(pnl)}</span></div><div><div class="k">אחוז</div><span class="v ${sc(pct)}">${fmtPct(pct)}</span></div>
+      <div><div class="k">R</div><span class="v ${sc(t.r)}" style="font-weight:700">${fmtR(t.r)}</span></div><div><div class="k">יום</div><span class="v" style="font-family:Heebo">${t.day}</span></div></div></div>`;
+  drawer.classList.add('open'); scrim.classList.add('open'); drawer.setAttribute('aria-hidden','false');
+  drawer.querySelector('.x').onclick = closeDrawer;
+}
+function closeDrawer(){ drawer.classList.remove('open'); scrim.classList.remove('open'); drawer.setAttribute('aria-hidden','true'); }
+
+// ---------- wiring ----------
+const $ = id => document.getElementById(id);
+const [fSetup,fRes,fFrom,fTo,fQ,tbody,empty,drawer,scrim] = ['fSetup','fRes','fFrom','fTo','fQ','tbody','empty','drawer','scrim'].map($);
+SETUPS.forEach(s=>{ fSetup.add(new Option(s,s)); $('jSetup').add(new Option(s,s)); });
+[fSetup,fRes,fFrom,fTo].forEach(el=>el.onchange=renderTable); fQ.oninput = renderTable;
+tbody.onclick = e => { const tr = e.target.closest('tr'); if (tr) openDrawer(trades[+tr.dataset.id]); };
+scrim.onclick = closeDrawer; document.addEventListener('keydown', e => e.key==='Escape' && closeDrawer());
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+b.dataset.view));
+});
+$('jform').onsubmit = e => {
+  e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+  const entry=+d.entry, stop=+d.stop, exit=+d.exit, risk=entry-stop;
+  if (!(risk>0)) { alert('הסטופ חייב להיות מתחת למחיר הכניסה'); return; }
+  const day = new Date(d.in).getDay();
+  trades.push({ id:trades.length, sym:d.sym.toUpperCase(), in:d.in, out:d.out, setup:d.setup, rating:d.rating, r:+((exit-entry)/risk).toFixed(2),
+    day:DAYS[Math.min(day,4)], mistake:null, entry, stop, exit, qty:+d.qty||1 });
+  e.target.reset(); renderAll(); document.querySelector('.tab[data-view="trades"]').click();
+};
+function renderAll(){
+  renderTicker(); renderKpis(); renderRChart();
+  $('eqchart').querySelector('svg')?.remove(); renderEquity(); renderBreakdowns(); renderTable();
+}
+renderAll();
+</script>
+</body>
+</html>
